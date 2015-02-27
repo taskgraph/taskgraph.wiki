@@ -9,6 +9,3 @@ Task is the logical computing unit in taskGraph. Each task has its own taskID an
 
 ### Processor
 TODO
-
-### Channel
-TODO
