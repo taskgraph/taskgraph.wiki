@@ -22,4 +22,4 @@ The topology is ManagerTask connects to all WorkerTask. Note that this design do
 1. `DataReady` is invoked when GetT/DShard response comes via grpc. We put the matrix shard data to a map and count the num of items in the map. When all neighbors responded, we start a goroutine to update T/D shard.
 1. In the goroutine that updates T/D shard, we first check if the loss is fully initialized. If not, we allocate the tmp data. If the loss is initialized, we invoke the optimizer to find a better parameter. After is has been minimized, we push an event to the `updateDone` channel.
 1. We invoke a goroutine to dump the updated result for checkpointing. At the same time, we flag meta to signal that the local computation has finished.
-1. `MetaReady` is invoked when a task signals its completion. The master task (taskID == 0) counts the metaReady and when everyons is ready, it signals the completion of the epoch.
+1. `MetaReady` is invoked when a task signals its completion. The master task (taskID == 0) counts the metaReady and when everyons is ready, it signals the completion of the epoch. Then we goes to next round.
