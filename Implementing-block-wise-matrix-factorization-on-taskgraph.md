@@ -11,3 +11,15 @@ Take row task as example, at beginning of its work, it need potentially all of T
 Assuming that we have the A presharded in both row and column in the same number of shards, say K, the task graph based implementation would have two tasks, one ManagerTask decide when all WorkerTask move to next epoch, and WorkerTask get hold of one row shard and one column shard of A. The optimization start with each WorkerTask randomly initialize its copy of D and T, and then solve say D by fixing T, report to ManagerTask when it is done. After ManagerTask decide that all Worker need to move to next epoch, each node then start to pull all D shards from all other workers, and and solve T by fixing D. This got carried out until fixed number of iterations. 
 
 The topology is ManagerTask connects to all WorkerTask. Note that this design does not take into consideration of long tail nature of word distribution. We will deal with it as we learn more.
+
+
+***
+
+## Time series
+
+1. `EnterEpoch`. then the task initializes tmp data and sends data requests to neighbors.
+1. `getT` or `getD`. the event is generated in `GetTShard` and `GetDShard`, which are exposed interfaces for grpc service. The task just push sharded T/D data to the request event's `ret` channel. `GetTShard` or `GetDShard` receives the T/D shard via `ret` channel in its request event. Then the method wraps the shard in a `pb.Response` to return it via grpc.
+1. `DataReady` is invoked when GetT/DShard response comes via grpc. We put the matrix shard data to a map and count the num of items in the map. When all neighbors responded, we start a goroutine to update T/D shard.
+1. In the goroutine that updates T/D shard, we first check if the loss is fully initialized. If not, we allocate the tmp data. If the loss is initialized, we invoke the optimizer to find a better parameter. After is has been minimized, we push an event to the `updateDone` channel.
+1. We invoke a goroutine to dump the updated result for checkpointing. At the same time, we flag meta to signal that the local computation has finished.
+1. `MetaReady` is invoked when a task signals its completion. The master task (taskID == 0) counts the metaReady and when everyons is ready, it signals the completion of the epoch.
